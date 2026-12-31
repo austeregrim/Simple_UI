@@ -57,6 +57,15 @@ Then launch **Simple UI** from your application launcher or run `simple-ui`.
 python3 -m unittest discover -s tests -v
 ```
 
+## Automated Releases
+
+Pushing a tag matching `v*` (e.g. `v1.0.1`) or publishing a GitHub Release runs [.github/workflows/build.yml](.github/workflows/build.yml), which:
+
+1. Runs the unit and offscreen Qt UI smoke test suite (`python -m unittest discover -s tests -v`).
+2. Builds standalone PyInstaller bundles for **Linux** (`linux-x86_64`), **Windows** (`windows-x86_64`), and **macOS** (`macos-arm64`).
+3. Packages the bundled `simple-ui-layout` agent skill archive and generates `SHA256SUMS.txt`.
+4. Uploads workflow artifacts and attaches all assets to the GitHub Release.
+
 ## Keyboard Shortcuts
 
 | Shortcut | Action |
