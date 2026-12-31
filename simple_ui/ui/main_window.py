@@ -24,6 +24,7 @@ from PyQt5.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QSpinBox,
     QTabBar,
     QToolBar,
@@ -163,6 +164,8 @@ class MainWindow(QMainWindow):
             "background-color: #20242C; color: #94A3B8; font-size: 7.5pt; font-weight: bold; "
             "padding: 3px 4px; border-bottom: 1px solid #2E333E;"
         )
+        dock_title.setMinimumWidth(0)
+        dock_title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
         left_dock.setTitleBarWidget(dock_title)
         left_dock.setMinimumWidth(42)
         left_dock.setWidget(self.palette_panel)
@@ -680,6 +683,8 @@ class MainWindow(QMainWindow):
         self.canvas.markup_width = float(width)
 
     def _on_palette_snap_width(self, target_w: int) -> None:
+        self.palette_panel.updateGeometry()
+        self.left_dock.updateGeometry()
         self.resizeDocks([self.left_dock], [int(target_w)], Qt.Horizontal)
 
     def _on_tool_changed(self, tool: str) -> None:

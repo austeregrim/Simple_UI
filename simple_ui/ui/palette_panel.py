@@ -406,6 +406,7 @@ class PalettePanel(QWidget):
         super().__init__(parent)
         self._prefs_path = prefs_path or _default_prefs_path()
         self.setMinimumWidth(SNAP_WIDTHS["1col"] - 4)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Expanding)
         self._combos: list[ComboDefinition] = []
         self._active_markup_color = MARKUP_COLORS[0][0]
         self._active_tool = "select"
@@ -437,6 +438,8 @@ class PalettePanel(QWidget):
         self.scroll.setObjectName("paletteScroll")
         self.scroll.setWidgetResizable(True)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.scroll.setMinimumWidth(0)
+        self.scroll.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Expanding)
         outer.addWidget(self.scroll, 1)
 
         self._scroll_body = QWidget()
@@ -619,6 +622,9 @@ class PalettePanel(QWidget):
     # ------------------------------------------------------------------
     # Adaptive Layout & Tight Width Snapping
     # ------------------------------------------------------------------
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(SNAP_WIDTHS["1col"] - 4, 120)
 
     def grid_columns_for_mode(self, mode: Optional[str] = None) -> int:
         m = mode or self.current_mode
