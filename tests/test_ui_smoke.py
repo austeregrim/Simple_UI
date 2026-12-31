@@ -367,7 +367,11 @@ class TestUISmoke(unittest.TestCase):
                 pal.set_layout_mode(mode, request_snap=True)
                 _APP.processEvents()
                 _APP.processEvents()
-                self.assertEqual(pal.current_mode, mode)
+                self.assertEqual(
+                    pal.current_mode,
+                    mode,
+                    f"dock.w={win.left_dock.width()} dock.min={win.left_dock.minimumSizeHint().width()} pal.w={pal.width()}",
+                )
                 self.assertEqual(pal.grid_columns_for_mode(mode), expected_cols[mode])
                 if mode == "wide":
                     self.assertEqual(pal.select_btn.toolButtonStyle(), _Qt.ToolButtonTextBesideIcon)

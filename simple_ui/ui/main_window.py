@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any, Optional
 
-from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtCore import QSize, Qt, QTimer
 from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import (
     QAction,
@@ -85,6 +85,14 @@ QUICK_TOOL_CATALOG: list[tuple[str, str, str]] = [
 DEFAULT_QUICK_TOOLS = ["ai_view"]
 
 
+class _CompactDockTitle(QLabel):
+    """Dock title label that never blocks narrow 1-column dock collapse."""
+
+    def minimumSizeHint(self) -> QSize:
+        sh = super().minimumSizeHint()
+        return QSize(0, sh.height())
+
+
 class MainWindow(QMainWindow):
     """Top-level Simple UI desktop IDE window."""
 
@@ -159,7 +167,7 @@ class MainWindow(QMainWindow):
         left_dock = QDockWidget("Tools", self)
         left_dock.setFeatures(QDockWidget.DockWidgetMovable | QDockWidget.DockWidgetFloatable)
         left_dock.setAllowedAreas(Qt.LeftDockWidgetArea | Qt.RightDockWidgetArea)
-        dock_title = QLabel("Tools")
+        dock_title = _CompactDockTitle("Tools")
         dock_title.setStyleSheet(
             "background-color: #20242C; color: #94A3B8; font-size: 7.5pt; font-weight: bold; "
             "padding: 3px 4px; border-bottom: 1px solid #2E333E;"
