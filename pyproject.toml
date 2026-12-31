@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "simple-ui"
+version = "1.0.0"
+description = "Fast native desktop UI layout planner with multi-screen sizing, buffer spacing glow, reusable combos, and AI-ready exports."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "PyQt5>=5.15",
+]
+
+[project.scripts]
+simple-ui = "simple_ui.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["simple_ui*"]
