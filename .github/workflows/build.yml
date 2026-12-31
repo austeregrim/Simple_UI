@@ -97,7 +97,7 @@ jobs:
             libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0 \
             libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
             libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xfixes0 \
-            libdbus-1-3 libfontconfig1
+            libdbus-1-3 libfontconfig1 desktop-file-utils
 
       - name: Install Python dependencies
         shell: bash
@@ -118,15 +118,38 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pyinstaller \
-            --noconfirm \
-            --clean \
-            --onedir \
-            --windowed \
-            --name simple-ui \
-            --icon simple_ui/assets/simple-ui.png \
-            --add-data "simple_ui/assets${{ matrix.add_data_sep }}simple_ui/assets" \
-            simple_ui/__main__.py
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            pyinstaller \
+              --noconfirm \
+              --clean \
+              --onefile \
+              --windowed \
+              --name simple-ui \
+              --icon simple_ui/assets/simple-ui.png \
+              --add-data "simple_ui/assets${{ matrix.add_data_sep }}simple_ui/assets" \
+              simple_ui/__main__.py
+          elif [ "${RUNNER_OS}" = "macOS" ]; then
+            pyinstaller \
+              --noconfirm \
+              --clean \
+              --onedir \
+              --windowed \
+              --name "Simple UI" \
+              --icon simple_ui/assets/simple-ui.png \
+              --add-data "simple_ui/assets${{ matrix.add_data_sep }}simple_ui/assets" \
+              --osx-bundle-identifier com.austeregrim.simpleui \
+              simple_ui/__main__.py
+          else
+            pyinstaller \
+              --noconfirm \
+              --clean \
+              --onedir \
+              --windowed \
+              --name simple-ui \
+              --icon simple_ui/assets/simple-ui.png \
+              --add-data "simple_ui/assets${{ matrix.add_data_sep }}simple_ui/assets" \
+              simple_ui/__main__.py
+          fi
 
       - name: Package release artifacts
         shell: bash
@@ -134,7 +157,47 @@ jobs:
           set -euo pipefail
           mkdir -p release
           if [ "${RUNNER_OS}" = "Linux" ]; then
-            tar -C dist -czf "release/simple-ui-${SIMPLE_UI_VERSION}-linux-x86_64.tar.gz" simple-ui
+            rm -rf AppDir
+            mkdir -p \
+              AppDir/usr/bin \
+              AppDir/usr/lib/simple-ui \
+              AppDir/usr/share/applications \
+              AppDir/usr/share/icons/hicolor/256x256/apps \
+              AppDir/usr/share/icons/hicolor/scalable/apps
+            cp -a dist/simple-ui/. AppDir/usr/lib/simple-ui/
+            ln -s ../lib/simple-ui/simple-ui AppDir/usr/bin/simple-ui
+
+            cat > AppDir/AppRun <<'EOF'
+          #!/usr/bin/env bash
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/lib/simple-ui/simple-ui" "$@"
+          EOF
+            chmod +x AppDir/AppRun
+
+            cat > AppDir/simple-ui.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Simple UI
+          Comment=Fast native desktop UI layout planner
+          Exec=simple-ui %f
+          Icon=simple-ui
+          Terminal=false
+          Categories=Development;Graphics;GUIDesigner;
+          StartupWMClass=simple-ui
+          EOF
+            cp AppDir/simple-ui.desktop AppDir/usr/share/applications/simple-ui.desktop
+            cp simple_ui/assets/icons/256x256/simple-ui.png AppDir/simple-ui.png
+            cp simple_ui/assets/icons/256x256/simple-ui.png AppDir/.DirIcon
+            cp simple_ui/assets/icons/256x256/simple-ui.png AppDir/usr/share/icons/hicolor/256x256/apps/simple-ui.png
+            cp simple_ui/assets/simple-ui.svg AppDir/usr/share/icons/hicolor/scalable/apps/simple-ui.svg
+
+            curl -fsSL -o "${RUNNER_TEMP}/appimagetool.AppImage" \
+              "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+            chmod +x "${RUNNER_TEMP}/appimagetool.AppImage"
+            ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "${RUNNER_TEMP}/appimagetool.AppImage" \
+              --no-appstream AppDir "release/SimpleUI-${SIMPLE_UI_VERSION}-linux-x86_64.AppImage"
+            chmod +x "release/SimpleUI-${SIMPLE_UI_VERSION}-linux-x86_64.AppImage"
+
             python - <<'PY'
           import os, zipfile
           from pathlib import Path
@@ -148,18 +211,18 @@ jobs:
           print(f"Created {out_zip}")
           PY
           elif [ "${RUNNER_OS}" = "Windows" ]; then
-            python - <<'PY'
-          import os, shutil
-          ver = os.environ["SIMPLE_UI_VERSION"]
-          out = shutil.make_archive(f"release/simple-ui-{ver}-windows-x86_64", "zip", "dist", "simple-ui")
-          print(f"Created {out}")
-          PY
+            cp dist/simple-ui.exe "release/SimpleUI-${SIMPLE_UI_VERSION}-windows-x86_64.exe"
           elif [ "${RUNNER_OS}" = "macOS" ]; then
-            if [ -d "dist/simple-ui.app" ]; then
-              ditto -c -k --sequesterRsrc --keepParent dist/simple-ui.app "release/simple-ui-${SIMPLE_UI_VERSION}-macos-arm64.zip"
-            else
-              ditto -c -k --sequesterRsrc --keepParent dist/simple-ui "release/simple-ui-${SIMPLE_UI_VERSION}-macos-arm64.zip"
-            fi
+            rm -rf dmg-root
+            mkdir -p dmg-root
+            ditto "dist/Simple UI.app" "dmg-root/Simple UI.app"
+            ln -s /Applications "dmg-root/Applications"
+            hdiutil create \
+              -volname "Simple UI ${SIMPLE_UI_VERSION}" \
+              -srcfolder dmg-root \
+              -ov \
+              -format UDZO \
+              "release/SimpleUI-${SIMPLE_UI_VERSION}-macos-arm64.dmg"
           fi
           ls -lh release
 
@@ -212,11 +275,32 @@ jobs:
           else
             RELEASE_TAG="${GITHUB_REF_NAME}"
           fi
+          VERSION="${RELEASE_TAG#v}"
+
+          cat > release_notes.md <<EOF
+          ## Standalone Downloads (No Python Required)
+
+          | Platform | File | How to Run |
+          |---|---|---|
+          | **Linux (x86_64)** | \`SimpleUI-${VERSION}-linux-x86_64.AppImage\` | \`chmod +x\` and run directly |
+          | **Windows (x86_64)** | \`SimpleUI-${VERSION}-windows-x86_64.exe\` | Double-click to launch |
+          | **macOS (Apple Silicon)** | \`SimpleUI-${VERSION}-macos-arm64.dmg\` | Open and drag **Simple UI.app** to **Applications** (if Gatekeeper warns on an unsigned app, right-click → Open or run \`xattr -cr "/Applications/Simple UI.app"\`) |
+          | **Agent Skill** | \`simple-ui-layout-skill-${VERSION}.zip\` | Bundled \`.sui.json\` schema docs and validation/render helper |
+          | **Checksums** | \`SHA256SUMS.txt\` | SHA-256 checksums for all release assets |
+
+          EOF
+
+          GEN_NOTES="$(gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" -f tag_name="${RELEASE_TAG}" --jq '.body' 2>/dev/null || true)"
+          if [ -n "${GEN_NOTES}" ]; then
+            printf '%s\n' "${GEN_NOTES}" >> release_notes.md
+          fi
+
           shopt -s nullglob
           ASSETS=(release-assets/*)
           test ${#ASSETS[@]} -gt 0
           if gh release view "${RELEASE_TAG}" -R "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             gh release upload "${RELEASE_TAG}" -R "${GITHUB_REPOSITORY}" --clobber "${ASSETS[@]}"
+            gh release edit "${RELEASE_TAG}" -R "${GITHUB_REPOSITORY}" --notes-file release_notes.md
           else
-            gh release create "${RELEASE_TAG}" -R "${GITHUB_REPOSITORY}" --title "Simple UI ${RELEASE_TAG}" --generate-notes "${ASSETS[@]}"
+            gh release create "${RELEASE_TAG}" -R "${GITHUB_REPOSITORY}" --title "Simple UI ${RELEASE_TAG}" --notes-file release_notes.md "${ASSETS[@]}"
           fi

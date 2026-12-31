@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "simple-ui"
-version = "1.0.1"
+version = "1.0.2"
 description = "Fast native desktop UI layout planner with multi-screen sizing, buffer spacing glow, reusable combos, and AI-ready exports."
 readme = "README.md"
 requires-python = ">=3.9"

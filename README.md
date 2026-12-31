@@ -62,9 +62,12 @@ python3 -m unittest discover -s tests -v
 Pushing a tag matching `v*` (e.g. `v1.0.1`) or publishing a GitHub Release runs [.github/workflows/build.yml](.github/workflows/build.yml), which:
 
 1. Runs the unit and offscreen Qt UI smoke test suite (`python -m unittest discover -s tests -v`).
-2. Builds standalone PyInstaller bundles for **Linux** (`linux-x86_64`), **Windows** (`windows-x86_64`), and **macOS** (`macos-arm64`).
-3. Packages the bundled `simple-ui-layout` agent skill archive and generates `SHA256SUMS.txt`.
-4. Uploads workflow artifacts and attaches all assets to the GitHub Release.
+2. Builds single-file standalone native binaries with PyInstaller:
+   - **Linux (`x86_64`):** `SimpleUI-<version>-linux-x86_64.AppImage`
+   - **Windows (`x86_64`):** `SimpleUI-<version>-windows-x86_64.exe`
+   - **macOS (`arm64`):** `SimpleUI-<version>-macos-arm64.dmg`
+3. Packages the bundled `simple-ui-layout` agent skill zip (`simple-ui-layout-skill-<version>.zip`) and generates `SHA256SUMS.txt`.
+4. Uploads workflow artifacts and attaches all assets with descriptive release notes to the GitHub Release.
 
 ## Keyboard Shortcuts
 
