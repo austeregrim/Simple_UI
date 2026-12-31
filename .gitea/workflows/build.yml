@@ -92,7 +92,7 @@ jobs:
             curl libgl1 libegl1 libxkbcommon-x11-0 \
             libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
             libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xfixes0 \
-            libdbus-1-3 libfontconfig1
+            libdbus-1-3 libfontconfig1 desktop-file-utils
           $SUDO apt-get install -y --no-install-recommends libxcb-cursor0 || true
 
       - name: Install Python dependencies
@@ -128,9 +128,50 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rm -rf release
-          mkdir -p release
-          tar -C dist -czf "release/simple-ui-${SIMPLE_UI_VERSION}-linux-x86_64.tar.gz" simple-ui
+          rm -rf release AppDir
+          mkdir -p release \
+            AppDir/usr/bin \
+            AppDir/usr/lib/simple-ui \
+            AppDir/usr/share/applications \
+            AppDir/usr/share/icons/hicolor/256x256/apps \
+            AppDir/usr/share/icons/hicolor/scalable/apps
+          cp -a dist/simple-ui/. AppDir/usr/lib/simple-ui/
+          ln -s ../lib/simple-ui/simple-ui AppDir/usr/bin/simple-ui
+
+          cat > AppDir/AppRun <<'EOF'
+          #!/usr/bin/env bash
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/lib/simple-ui/simple-ui" "$@"
+          EOF
+          chmod +x AppDir/AppRun
+
+          cat > AppDir/simple-ui.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Simple UI
+          Comment=Fast native desktop UI layout planner
+          Exec=simple-ui %f
+          Icon=simple-ui
+          Terminal=false
+          Categories=Development;Graphics;GUIDesigner;
+          StartupWMClass=simple-ui
+          EOF
+          cp AppDir/simple-ui.desktop AppDir/usr/share/applications/simple-ui.desktop
+          cp simple_ui/assets/icons/256x256/simple-ui.png AppDir/simple-ui.png
+          cp simple_ui/assets/icons/256x256/simple-ui.png AppDir/.DirIcon
+          cp simple_ui/assets/icons/256x256/simple-ui.png AppDir/usr/share/icons/hicolor/256x256/apps/simple-ui.png
+          cp simple_ui/assets/simple-ui.svg AppDir/usr/share/icons/hicolor/scalable/apps/simple-ui.svg
+
+          mkdir -p "${CI_CACHE}/tools"
+          APPIMAGETOOL="${CI_CACHE}/tools/appimagetool-x86_64.AppImage"
+          if [ ! -x "${APPIMAGETOOL}" ]; then
+            curl -fsSL -o "${APPIMAGETOOL}" \
+              "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+            chmod +x "${APPIMAGETOOL}"
+          fi
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGETOOL}" \
+            --no-appstream AppDir "release/SimpleUI-${SIMPLE_UI_VERSION}-linux-x86_64.AppImage"
+          chmod +x "release/SimpleUI-${SIMPLE_UI_VERSION}-linux-x86_64.AppImage"
           python - <<'PY'
           import os, zipfile
           from pathlib import Path
